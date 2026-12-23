@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{font:14px/1.45 system-ui,sans-serif;margin:0;padding:14px;color:#f4f1e8;background:#151515}
+h2,h3,p{margin:0}h2{font-size:21px}h3{font-size:16px}label{display:block;margin:10px 0 4px;color:#c6c1b6}
+input,select,button{font:inherit;width:100%;min-height:40px;border:1px solid #49443a;border-radius:8px;padding:8px;background:#22211e;color:#fff;color-scheme:dark}
+button{cursor:pointer;font-weight:600}button:disabled{opacity:.55;cursor:wait}.primary{background:#e4b86e;color:#18130c;border-color:#e4b86e}
+.panel{border:1px solid #39362f;border-radius:12px;padding:12px;margin:14px 0;background:#1b1a18}
+.times,.actions{display:flex;gap:6px}.times>div,.actions>button{flex:1;min-width:0}
+.entry{border-top:1px solid #39362f;padding:10px 0}.entry:first-child{border-top:0}.mut{color:#bbb5a9;font-size:12px}
+.actions{margin-top:8px}.actions button{min-height:34px;font-size:12px}.status{min-height:20px;color:#e4b86e;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h2>Расписание</h2>
+<p class="mut">Управление записями барбершопа</p>
+<label for="day">Дата</label><input type="date" id="day">
+<div class="panel">
+<h3>Закрыть время</h3>
+<form id="blockForm">
+<label for="master">Мастер</label><select id="master" required></select>
+<div class="times"><div><label for="start">С</label><input id="start" type="time" step="900" value="14:00" required></div>
+<div><label for="end">До</label><input id="end" type="time" step="900" value="15:00" required></div></div>
+<button class="primary" style="margin-top:12px" type="submit">Закрыть интервал</button>
+</form>
+</div>
+<div class="panel"><h3>Занятые интервалы</h3><p class="mut">Заявки и ручные блокировки на выбранную дату.</p>
+<div id="entries"></div><button id="reload">Обновить</button></div>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<script>
+const $=id=>document.getElementById(id);
+const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Atyrau',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+$('day').value=p.year+'-'+p.month+'-'+p.day;
+$('day').min=$('day').value;
+let request=0, busy=false;
+function endTime(time,n){
+  const [h,m]=time.split(':').map(Number),v=h*60+m+n;
+  return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0');
+}
+function status(text){$('status').textContent=text}
+function load(){
+  const token=++request,day=$('day').value;
+  if(!day)return;
+  status('Загрузка…');
+  google.script.run.withSuccessHandler(data=>{
+    if(token!==request)return;
+    const old=$('master').value;
+    $('master').replaceChildren(...data.masters.map(m=>new Option(m,m)));
+    if(data.masters.includes(old))$('master').value=old;
+    const list=$('entries');list.replaceChildren();
+    if(!data.entries.length){const p=document.createElement('p');p.className='mut';p.textContent='Занятых интервалов нет.';list.append(p)}
+    data.entries.forEach(r=>{
+      const card=document.createElement('div');card.className='entry';
+      const title=document.createElement('strong');title.textContent=r.master+' · '+r.time+'–'+endTime(r.time,r.minutes);
+      const info=document.createElement('p');info.className='mut';
+      info.textContent=({pending:'Ожидает подтверждения',confirmed:'Подтверждено',blocked:'Закрыто вручную'}[r.status]||r.status)+' · '+r.reference;
+      const actions=document.createElement('div');actions.className='actions';
+      if(r.status==='pending')actions.append(action('Подтвердить','confirm',r.reference));
+      actions.append(action(r.status==='blocked'?'Открыть время':'Отменить','cancel',r.reference));
+      card.append(title,info,actions);list.append(card);
+    });
+    status('');
+  }).withFailureHandler(fail).adminData(day);
+}
+function fail(e){busy=false;status(e.message||'Не удалось выполнить действие.');}
+function change(action,data){
+  if(busy)return;
+  busy=true;status('Сохранение…');
+  google.script.run.withSuccessHandler(()=>{busy=false;load()}).withFailureHandler(fail).adminChange(action,data);
+}
+function action(label,kind,reference){
+  const b=document.createElement('button');b.type='button';b.textContent=label;
+  b.onclick=()=>{if(kind==='cancel'&&!confirm('Отменить запись или блокировку?'))return;change(kind,{reference})};
+  return b;
+}
+$('blockForm').onsubmit=e=>{e.preventDefault();change('block',{master:$('master').value,day:$('day').value,start:$('start').value,end:$('end').value})};
+$('day').onchange=load;$('reload').onclick=load;load();
+</script>
+</body>
+</html>
