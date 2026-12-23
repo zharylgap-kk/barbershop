@@ -1,0 +1,27 @@
+{% extends "booking/base.html" %}
+{% block title %}{{ shop.name }} — онлайн-запись{% endblock %}
+{% block body %}
+<header><div class="wrap header"><a class="brand" href="#top">{{ shop.name }}</a><nav><a href="#services">Услуги</a><a href="#masters">Мастера</a><a class="btn primary" href="#book">Записаться</a></nav></div></header>
+<main id="top">
+<section class="hero wrap"><span class="eyebrow">Барбершоп</span><h1>{{ shop.name }}</h1><p>Выберите услугу, мастера и удобное время.</p>{% if shop.address %}<p class="muted">{{ shop.address }}</p>{% endif %}<a class="btn primary" href="#book">Записаться</a></section>
+<section class="wrap section" id="services"><h2>Услуги и цены</h2><div class="grid">
+{% for s in services %}<article class="card"><h3>{{ s.name }}</h3><p class="gold">{{ s.price }} ₸</p><p class="muted">{{ s.minutes }} мин</p></article>{% empty %}<p>Услуги пока не добавлены.</p>{% endfor %}
+</div></section>
+<section class="wrap section" id="masters"><h2>Мастера</h2><div class="grid">
+{% for m in masters %}<article class="card"><h3>{{ m.name }}</h3><p class="muted">{{ m.specialty|default:"Барбер" }}</p></article>{% empty %}<p>Мастера пока не добавлены.</p>{% endfor %}
+</div></section>
+<section class="wrap section" id="book"><h2>Онлайн-запись</h2>
+<form class="card booking-form" method="post" data-availability="{% url 'availability' shop.slug %}">{% csrf_token %}
+  {{ form.non_field_errors }}
+  <fieldset><legend>1. Услуги</legend>{{ form.services.errors }}{{ form.services }}</fieldset>
+  <div class="fields"><div><label for="{{ form.master.id_for_label }}">2. Мастер</label>{{ form.master.errors }}{{ form.master }}</div>
+  <div><label for="{{ form.day.id_for_label }}">3. Дата</label>{{ form.day.errors }}{{ form.day }}</div></div>
+  <div><label for="{{ form.time.id_for_label }}">4. Время</label>{{ form.time.errors }}{{ form.time }}<div id="slots" class="slots" aria-live="polite"></div></div>
+  <div class="fields"><div><label for="{{ form.customer.id_for_label }}">Имя</label>{{ form.customer.errors }}{{ form.customer }}</div>
+  <div><label for="{{ form.phone.id_for_label }}">Телефон</label>{{ form.phone.errors }}{{ form.phone }}</div></div>
+  <p id="summary" class="gold" aria-live="polite"></p><button class="btn primary" type="submit">Оставить заявку</button>
+  <p class="muted">Администратор увидит заявку в панели и подтвердит её.</p>
+</form></section>
+<footer class="wrap section">{% if shop.address %}<p>{{ shop.address }}</p>{% endif %}<a href="{% url 'booking_admin:index' %}">Панель администратора</a></footer>
+</main>
+{% endblock %}

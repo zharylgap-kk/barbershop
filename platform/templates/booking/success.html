@@ -1,0 +1,4 @@
+{% extends "booking/base.html" %}
+{% block body %}<main class="wrap section"><div class="card"><h1>Заявка принята</h1>
+<p>Администратор {{ shop.name }} увидит заявку в панели.</p>
+<p class="muted">Номер заявки {{ reference }}</p><a class="btn primary" href="{% url 'shop' shop.slug %}">Вернуться на сайт</a></div></main>{% endblock %}

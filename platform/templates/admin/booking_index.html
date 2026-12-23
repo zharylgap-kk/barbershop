@@ -1,0 +1,8 @@
+{% extends "admin/index.html" %}
+{% load static %}
+{% block content %}
+<div class="module" style="padding:16px;margin-bottom:20px">
+  <a class="button" href="{% url 'booking_admin:schedule' %}">Открыть расписание</a>
+</div>
+{{ block.super }}
+{% endblock %}

@@ -1,0 +1,7 @@
+{% load static %}<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Барбершоп{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'booking/theme.css' %}"></head>
+<body><div class="backdrop" aria-hidden="true"></div>
+{% block body %}{% endblock %}
+<script src="{% static 'booking/booking.js' %}" defer></script></body></html>

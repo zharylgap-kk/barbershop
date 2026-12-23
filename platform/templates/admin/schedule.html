@@ -1,0 +1,50 @@
+{% extends "admin/base_site.html" %}
+{% block extrahead %}{{ block.super }}
+<style>
+.schedule-grid{display:grid;grid-template-columns:minmax(260px,1.3fr) minmax(250px,1fr);gap:20px;align-items:start}
+.schedule-card{border:1px solid var(--hairline-color);border-radius:12px;padding:16px;margin-bottom:16px}
+.schedule-card h2{margin:0 0 14px}.schedule-card p{margin:8px 0}.schedule-card label{display:block;font-weight:600;margin-top:10px}
+.schedule-card input,.schedule-card select{max-width:100%;box-sizing:border-box}.schedule-card ul{list-style:none;padding:0}
+.schedule-entry{padding:12px 0;border-bottom:1px solid var(--hairline-color)}.schedule-entry form{display:inline-block;margin:5px 4px 0 0}
+.schedule-entry button,.schedule-card button{cursor:pointer}.schedule-filter{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+@media(max-width:760px){.schedule-grid{grid-template-columns:1fr}}
+</style>{% endblock %}
+{% block content %}
+<form method="get" class="schedule-filter">
+  {% if user.is_superuser %}<label>Барбершоп <select name="shop">{% for s in shops %}<option value="{{ s.slug }}" {% if s.pk == shop.pk %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>{% endif %}
+  <label>Дата <input type="date" name="day" value="{{ day|date:'Y-m-d' }}"></label>
+  <button type="submit" class="button">Показать</button>
+</form>
+<div class="schedule-grid">
+<div>
+  <section class="schedule-card"><h2>{{ shop.name }} · {{ day|date:"d.m.Y" }}</h2>
+  {% for entry in entries %}
+    <div class="schedule-entry"><strong>{{ entry.starts_at|date:"H:i" }}–{{ entry.ends_at|date:"H:i" }} · {{ entry.master }}</strong>
+    {% if entry.customer %}
+      <p>{{ entry.customer }} · {{ entry.phone }} · {{ entry.get_status_display }}</p>
+      {% if entry.status == "pending" %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="shop" value="{{ shop.slug }}"><input type="hidden" name="action" value="confirm"><input type="hidden" name="id" value="{{ entry.pk }}"><button class="button" type="submit">Подтвердить</button></form>
+      {% endif %}
+      <form method="post" onsubmit="return confirm('Отменить запись?')">{% csrf_token %}<input type="hidden" name="shop" value="{{ shop.slug }}"><input type="hidden" name="action" value="cancel"><input type="hidden" name="id" value="{{ entry.pk }}"><button class="button" type="submit">Отменить</button></form>
+    {% else %}
+      <p>Закрыто · {{ entry.reason|default:"Вручную" }}</p>
+      <form method="post">{% csrf_token %}<input type="hidden" name="shop" value="{{ shop.slug }}"><input type="hidden" name="action" value="unblock"><input type="hidden" name="id" value="{{ entry.pk }}"><button class="button" type="submit">Открыть время</button></form>
+    {% endif %}
+    </div>
+  {% empty %}<p>На эту дату записей и блокировок нет.</p>{% endfor %}
+  </section>
+</div>
+<div>
+  <section class="schedule-card"><h2>Закрыть время</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="shop" value="{{ shop.slug }}"><input type="hidden" name="action" value="block">
+      {{ block_form.as_p }}<button class="button" type="submit">Закрыть интервал</button>
+    </form>
+  </section>
+  <section class="schedule-card"><h2>Добавить запись вручную</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="shop" value="{{ shop.slug }}"><input type="hidden" name="action" value="book">
+      {{ booking_form.as_p }}<button class="button" type="submit">Добавить запись</button>
+    </form>
+  </section>
+</div>
+</div>
+{% endblock %}
