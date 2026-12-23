@@ -109,7 +109,22 @@ function render(){
  $('sumServices').textContent=[...selected].map(i=>SERVICES[i].name).join(', ')||'Не выбраны';$('sumMaster').textContent=master===null?'Не выбран':MASTERS[master].name;$('sumDay').textContent=day?dateLabel(day):'Не выбрана';$('sumTime').textContent=time||'Не выбрано';$('sumDuration').textContent=duration()?duration()+' мин':'—';$('sumPrice').textContent=$('mobilePrice').textContent=money(price());const next=document.querySelector('.mobile-bar a');next.href=time?'#customer':'#book';next.textContent=time?'К контактам':'К записи';
 }
 function initTeam(){MASTERS.forEach((m,i)=>{const card=document.createElement('article');card.className='tile person';const pic=document.createElement('div');pic.className='portrait';if(m.photo){const img=document.createElement('img');img.src=m.photo;img.alt='Мастер '+m.name;pic.append(img)}else pic.textContent=m.name[0];const info=document.createElement('div');const h=document.createElement('h3');h.textContent=m.name;const p=document.createElement('p');p.className='mut';p.textContent=m.specialty;info.append(h,p);const b=button('Выбрать мастера',false,()=>{chooseMaster(i);$('book').scrollIntoView()});b.className='button';card.append(pic,info,b);$('teamCards').append(card)})}
-async function refreshBusy(){if(!CONFIG.api)return true;const token=++generation;loading=true;try{const r=await fetch(CONFIG.api+'?action=availability');const data=await r.json();if(!Array.isArray(data.busy))throw Error();if(token===generation){busy=data.busy;loading=false;calendarReady=true;render()}return true}catch{if(token===generation){loading=false;calendarReady=false;render();$('status').textContent='Не удалось загрузить календарь.'}return false}}
+async function refreshBusy(){
+ if(!CONFIG.api)return true;
+ const token=++generation;loading=true;
+ try{
+   const r=await fetch(CONFIG.api+'?action=availability');const data=await r.json();
+   if(!Array.isArray(data.busy))throw Error();
+   if(token===generation){
+     const changed=!calendarReady||JSON.stringify(busy)!==JSON.stringify(data.busy);
+     busy=data.busy;loading=false;calendarReady=true;if(changed)render();
+   }
+   return true;
+ }catch{
+   if(token===generation){loading=false;calendarReady=false;render();$('status').textContent='Не удалось загрузить календарь.'}
+   return false;
+ }
+}
 function link(){ $('send').href='https://wa.me/'+CONFIG.phone+'?text='+encodeURIComponent($('message').value) }
 $('message').oninput=link;
 $('bookingForm').onsubmit=async e=>{e.preventDefault();const name=$('customer').value.trim(),phone=$('phone').value.trim(),validPhone=phone.replace(/\D/g,'').length>=10&&phone.replace(/\D/g,'').length<=15;$('nameError').hidden=!!name;$('phoneError').hidden=validPhone;if(!name||!validPhone){(!name?$('customer'):$('phone')).focus();return}if(!selected.size||master===null||!time){$('status').textContent='Выберите услуги, мастера и время.';$('book').scrollIntoView();return}if(!await refreshBusy()){return}if(!slots().includes(time)){invalidate();render();$('status').textContent='Это время уже недоступно. Выберите другое.';return}reviewed=true;$('message').value=`Здравствуйте! Хочу записаться в ${CONFIG.name}.\nИмя: ${name}\nТелефон: ${phone}\nУслуги: ${[...selected].map(i=>SERVICES[i].name).join(', ')}\nМастер: ${MASTERS[master].name}\nДата: ${dateLabel(day)} (${day})\nВремя: ${time}\nСтоимость: ${money(price())}\nПодтвердите, пожалуйста, запись.`;link();$('review').hidden=false;$('status').textContent='Проверьте текст и отправьте его в WhatsApp. Запись подтвердит администратор.';$('review').scrollIntoView({block:'nearest'})};
@@ -119,6 +134,10 @@ $('nearest').onclick=async()=>{if(!selected.size)selected.add(0);if(!await refre
 ['customer','phone'].forEach(id=>$(id).addEventListener('input',()=>{if(reviewed){reviewed=false;$('review').hidden=true;$('status').textContent=''}}));
 $('brand').textContent=CONFIG.name.toUpperCase();$('shop').textContent=$('footerName').textContent=CONFIG.name;$('heroAddress').textContent=$('address').textContent=CONFIG.address;$('hours').textContent=CONFIG.hours;$('tel').textContent='+'+CONFIG.phone;$('tel').href='tel:+'+CONFIG.phone;$('contactWa').href='https://wa.me/'+CONFIG.phone;$('map').href=CONFIG.map;
 initTeam();render();refreshBusy();
+if(CONFIG.api){
+  setInterval(()=>{if(!document.hidden)refreshBusy()},30000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshBusy()});
+}
 </script>
 </body>
 </html>
